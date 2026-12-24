@@ -8,6 +8,7 @@
 /mercury.db-shm
 /config.toml
 /report_out
+/crash.log
 /host-link.cmd
 /PLAN.md
 /tests/fixtures

@@ -97,6 +97,7 @@ enum ExportKind {
 }
 
 fn main() -> Result<()> {
+    install_panic_hook();
     let cli = Cli::parse();
 
     match cli.command {
@@ -112,6 +113,28 @@ fn main() -> Result<()> {
             run_cli(&absolutize(&cli.config), command)
         }
     }
+}
+
+/// Паника не должна «ронять» окно молча: пишем причину в crash.log рядом с exe.
+fn install_panic_hook() {
+    std::panic::set_hook(Box::new(|info| {
+        let msg = format!(
+            "{}\n{}\n",
+            chrono::Local::now().format("%Y-%m-%d %H:%M:%S"),
+            info
+        );
+        if let Some(dir) = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf())) {
+            use std::io::Write;
+            if let Ok(mut f) = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(dir.join("crash.log"))
+            {
+                let _ = f.write_all(msg.as_bytes());
+            }
+        }
+        eprintln!("{}", msg);
+    }));
 }
 
 /// Папка программы (exe): БД, настройки и отчёты живут рядом с exe.
