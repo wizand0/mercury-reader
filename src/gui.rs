@@ -40,7 +40,7 @@ const ALL_METERS: &str = "Все счётчики";
 
 #[derive(Default, NwgUi)]
 pub struct App {
-    #[nwg_control(size: (1020, 760), position: (180, 80), title: "Меркурий — снятие показаний и отчёты МЭС v1.1", flags: "WINDOW|VISIBLE|MINIMIZE_BOX|MAXIMIZE_BOX|RESIZABLE")]
+    #[nwg_control(size: (1020, 760), position: (180, 80), title: "Меркурий — снятие показаний и отчёты МЭС v1.2", flags: "WINDOW|VISIBLE|MINIMIZE_BOX|MAXIMIZE_BOX|RESIZABLE")]
     #[nwg_events(OnInit: [App::setup], OnWindowClose: [App::exit], OnResize: [App::relayout])]
     window: nwg::Window,
 
@@ -57,19 +57,16 @@ pub struct App {
     // Подключение
     #[nwg_control(text: "COM-порт:", parent: tab_poll, position: (16, 16), size: (80, 24), font: Some(&data.font))]
     lbl_port: nwg::Label,
-    #[nwg_control(parent: tab_poll, position: (96, 13), size: (110, 300), font: Some(&data.font))]
-    #[nwg_events(OnComboxBoxSelection: [App::port_selected])]
+    #[nwg_control(parent: tab_poll, position: (96, 13), size: (130, 300), font: Some(&data.font))]
     cmb_port: nwg::ComboBox<String>,
-    #[nwg_control(text: "Обновить", parent: tab_poll, position: (212, 11), size: (100, 30), font: Some(&data.font))]
+    #[nwg_control(text: "Обновить", parent: tab_poll, position: (232, 11), size: (100, 30), font: Some(&data.font))]
     #[nwg_events(OnButtonClick: [App::refresh_ports])]
     btn_ports_refresh: nwg::Button,
-    #[nwg_control(parent: tab_poll, position: (318, 13), size: (80, 26), font: Some(&data.font))]
-    txt_port: nwg::TextInput,
-    #[nwg_control(text: "Скорость:", parent: tab_poll, position: (412, 16), size: (75, 24), font: Some(&data.font))]
+    #[nwg_control(text: "Скорость:", parent: tab_poll, position: (348, 16), size: (75, 24), font: Some(&data.font))]
     lbl_baud: nwg::Label,
-    #[nwg_control(parent: tab_poll, position: (488, 13), size: (90, 200), collection: vec!["9600", "4800", "2400", "1200", "19200", "38400", "57600", "115200"], selected_index: Some(0), font: Some(&data.font))]
+    #[nwg_control(parent: tab_poll, position: (424, 13), size: (90, 200), collection: vec!["9600", "4800", "2400", "1200", "19200", "38400", "57600", "115200"], selected_index: Some(0), font: Some(&data.font))]
     cmb_baud: nwg::ComboBox<&'static str>,
-    #[nwg_control(text: "Сохранить подключение", parent: tab_poll, position: (592, 11), size: (190, 30), font: Some(&data.font))]
+    #[nwg_control(text: "Сохранить подключение", parent: tab_poll, position: (528, 11), size: (190, 30), font: Some(&data.font))]
     #[nwg_events(OnButtonClick: [App::save_connection])]
     btn_save_conn: nwg::Button,
 
@@ -84,10 +81,10 @@ pub struct App {
     #[nwg_control(text: "Добавить", parent: tab_poll, position: (590, 74), size: (120, 30), font: Some(&data.font))]
     #[nwg_events(OnButtonClick: [App::meter_add])]
     btn_meter_add: nwg::Button,
-    #[nwg_control(text: "Сохранить изменения", parent: tab_poll, position: (590, 110), size: (160, 30), font: Some(&data.font))]
+    #[nwg_control(text: "Сохранить изменения", parent: tab_poll, position: (590, 110), size: (160, 30), enabled: false, font: Some(&data.font))]
     #[nwg_events(OnButtonClick: [App::meter_save])]
     btn_meter_save: nwg::Button,
-    #[nwg_control(text: "Удалить", parent: tab_poll, position: (590, 146), size: (120, 30), font: Some(&data.font))]
+    #[nwg_control(text: "Удалить", parent: tab_poll, position: (590, 146), size: (120, 30), enabled: false, font: Some(&data.font))]
     #[nwg_events(OnButtonClick: [App::meter_delete])]
     btn_meter_del: nwg::Button,
     #[nwg_control(text: "Организации (ИНН)…", parent: tab_poll, position: (590, 182), size: (160, 30), font: Some(&data.font))]
@@ -97,28 +94,28 @@ pub struct App {
     // Редактор выбранного счётчика
     #[nwg_control(text: "Серийный:", parent: tab_poll, position: (16, 214), size: (80, 22), font: Some(&data.font))]
     lbl_serial: nwg::Label,
-    #[nwg_control(parent: tab_poll, position: (100, 211), size: (110, 26), font: Some(&data.font))]
+    #[nwg_control(parent: tab_poll, position: (100, 211), size: (110, 26), flags: "VISIBLE|DISABLED", font: Some(&data.font))]
     txt_serial: nwg::TextInput,
     #[nwg_control(text: "Адрес:", parent: tab_poll, position: (224, 214), size: (55, 22), font: Some(&data.font))]
     lbl_addr: nwg::Label,
-    #[nwg_control(parent: tab_poll, position: (280, 211), size: (60, 26), font: Some(&data.font))]
+    #[nwg_control(parent: tab_poll, position: (280, 211), size: (60, 26), flags: "VISIBLE|DISABLED", font: Some(&data.font))]
     txt_addr: nwg::TextInput,
     #[nwg_control(text: "Пароль:", parent: tab_poll, position: (354, 214), size: (65, 22), font: Some(&data.font))]
     lbl_pass: nwg::Label,
-    #[nwg_control(parent: tab_poll, position: (420, 211), size: (90, 26), font: Some(&data.font))]
+    #[nwg_control(parent: tab_poll, position: (420, 211), size: (90, 26), flags: "VISIBLE|DISABLED", font: Some(&data.font))]
     txt_pass: nwg::TextInput,
     #[nwg_control(text: "K трансф.:", parent: tab_poll, position: (524, 214), size: (80, 22), font: Some(&data.font))]
     lbl_coef: nwg::Label,
-    #[nwg_control(parent: tab_poll, position: (606, 211), size: (80, 26), font: Some(&data.font))]
+    #[nwg_control(parent: tab_poll, position: (606, 211), size: (80, 26), flags: "VISIBLE|DISABLED", font: Some(&data.font))]
     txt_coef: nwg::TextInput,
 
     #[nwg_control(text: "ИНН:", parent: tab_poll, position: (16, 248), size: (80, 22), font: Some(&data.font))]
     lbl_inn: nwg::Label,
-    #[nwg_control(parent: tab_poll, position: (100, 245), size: (200, 200), font: Some(&data.font))]
+    #[nwg_control(parent: tab_poll, position: (100, 245), size: (200, 200), enabled: false, font: Some(&data.font))]
     cmb_inn: nwg::ComboBox<String>,
     #[nwg_control(text: "Название точки:", parent: tab_poll, position: (314, 248), size: (120, 22), font: Some(&data.font))]
     lbl_point: nwg::Label,
-    #[nwg_control(parent: tab_poll, position: (436, 245), size: (250, 26), font: Some(&data.font))]
+    #[nwg_control(parent: tab_poll, position: (436, 245), size: (250, 26), flags: "VISIBLE|DISABLED", font: Some(&data.font))]
     txt_point: nwg::TextInput,
 
     // Период и запуск
@@ -139,9 +136,10 @@ pub struct App {
     #[nwg_control(text: "Опрашивать:", parent: tab_poll, position: (16, 324), size: (100, 24), font: Some(&data.font))]
     lbl_poll_meter: nwg::Label,
     #[nwg_control(parent: tab_poll, position: (116, 321), size: (240, 400), font: Some(&data.font))]
+    #[nwg_events(OnComboxBoxSelection: [App::poll_meter_changed])]
     cmb_poll_meter: nwg::ComboBox<String>,
 
-    #[nwg_control(text: "Начать опрос", parent: tab_poll, position: (600, 282), size: (170, 38), font: Some(&data.font))]
+    #[nwg_control(text: "Начать опрос", parent: tab_poll, position: (600, 282), size: (170, 38), enabled: false, font: Some(&data.font))]
     #[nwg_events(OnButtonClick: [App::do_poll])]
     btn_poll: nwg::Button,
     #[nwg_control(text: "Стоп", parent: tab_poll, position: (780, 282), size: (80, 38), enabled: false, font: Some(&data.font))]
@@ -237,12 +235,22 @@ pub struct App {
 
     base_dir: RefCell<PathBuf>,
     cfg: RefCell<Config>,
-    editing_serial: RefCell<Option<String>>,
     rx: RefCell<Option<Receiver<TaskMsg>>>,
     tx: RefCell<Option<Sender<TaskMsg>>>,
     busy: RefCell<bool>,
     cancel_flag: RefCell<Option<Arc<AtomicBool>>>,
     last_poll_meter: RefCell<Option<String>>,
+    /// Режим редактора счётчика: None — ничего не выбрано (поля заблокированы),
+    /// New — добавление нового, Edit(serial) — правка существующего.
+    edit_mode: RefCell<EditMode>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+enum EditMode {
+    #[default]
+    None,
+    New,
+    Edit(String),
 }
 
 impl App {
@@ -368,7 +376,6 @@ impl App {
 
     fn refresh_meter_ui(&self) {
         let cfg = self.cfg.borrow();
-        self.txt_port.set_text(&cfg.connection.port);
         let bauds = ["9600", "4800", "2400", "1200", "19200", "38400", "57600", "115200"];
         let baud_str = cfg.connection.baud.to_string();
         let idx = bauds.iter().position(|b| *b == baud_str).unwrap_or(0);
@@ -402,6 +409,49 @@ impl App {
         if n == 0 {
             self.lbl_progress.set_text("Добавьте счётчик («Добавить»), укажите ИНН («Организации»), затем опрос");
         }
+        // После перестроения списка выделение сбрасывается — редактор блокируем,
+        // если только что не сохраняли счётчика (его выделим отдельно).
+        let keep = match &*self.edit_mode.borrow() {
+            EditMode::Edit(serial) => self.cfg.borrow().meter.iter().position(|m| &m.serial == serial),
+            _ => None,
+        };
+        match keep {
+            Some(row) => {
+                self.lv_meters.select_item(row, true);
+                self.meter_selected();
+            }
+            None => self.set_edit_mode(EditMode::None),
+        }
+        self.poll_meter_changed();
+    }
+
+    /// Блокировка/разблокировка редактора и кнопок по режиму.
+    fn set_edit_mode(&self, mode: EditMode) {
+        let editing = mode != EditMode::None;
+        self.txt_serial.set_enabled(editing);
+        self.txt_addr.set_enabled(editing);
+        self.txt_pass.set_enabled(editing);
+        self.txt_coef.set_enabled(editing);
+        self.txt_point.set_enabled(editing);
+        self.cmb_inn.set_enabled(editing);
+        self.btn_meter_save.set_enabled(editing && !*self.busy.borrow());
+        self.btn_meter_del.set_enabled(matches!(mode, EditMode::Edit(_)) && !*self.busy.borrow());
+        if !editing {
+            self.txt_serial.set_text("");
+            self.txt_addr.set_text("");
+            self.txt_pass.set_text("");
+            self.txt_coef.set_text("");
+            self.txt_point.set_text("");
+            self.cmb_inn.set_selection(None);
+        }
+        *self.edit_mode.borrow_mut() = mode;
+    }
+
+    fn poll_meter_changed(&self) {
+        let can = self.cmb_poll_meter.selection().is_some()
+            && !self.cfg.borrow().meter.is_empty()
+            && !*self.busy.borrow();
+        self.btn_poll.set_enabled(can);
     }
 
     fn meter_from_fields(&self) -> Option<Meter> {
@@ -486,16 +536,21 @@ impl App {
         if let Some(row) = self.lv_meters.selected_item() {
             let cfg = self.cfg.borrow();
             if let Some(m) = cfg.meter.get(row) {
-                *self.editing_serial.borrow_mut() = Some(m.serial.clone());
                 let m = m.clone();
                 drop(cfg);
+                self.set_edit_mode(EditMode::Edit(m.serial.clone()));
                 self.fill_meter_fields(&m);
+                self.set_status(&format!("Счётчик {}: правьте поля и нажмите «Сохранить изменения»", m.serial));
             }
         }
     }
 
     fn meter_add(&self) {
-        *self.editing_serial.borrow_mut() = None;
+        // Снимаем выделение в списке — режим «новый счётчик»
+        if let Some(row) = self.lv_meters.selected_item() {
+            self.lv_meters.select_item(row, false);
+        }
+        self.set_edit_mode(EditMode::New);
         self.txt_serial.set_text("");
         self.txt_addr.set_text("");
         self.txt_pass.set_text("111111");
@@ -507,43 +562,52 @@ impl App {
     }
 
     fn meter_save(&self) {
+        let mode = self.edit_mode.borrow().clone();
+        if mode == EditMode::None {
+            return;
+        }
         let m = match self.meter_from_fields() {
             Some(m) => m,
             None => return,
         };
-        let editing = self.editing_serial.borrow().clone();
         {
             let mut cfg = self.cfg.borrow_mut();
-            if let Some(old_serial) = &editing {
-                if let Some(pos) = cfg.meter.iter().position(|x| &x.serial == old_serial) {
-                    cfg.meter[pos] = m.clone();
-                } else {
+            match &mode {
+                EditMode::Edit(old_serial) => {
+                    // смена серийного не должна создавать дубликат
+                    if old_serial != &m.serial && cfg.meter.iter().any(|x| x.serial == m.serial) {
+                        drop(cfg);
+                        nwg::modal_error_message(&self.window, "Счётчик", &format!("Счётчик {} уже есть в списке.", m.serial));
+                        return;
+                    }
+                    if let Some(pos) = cfg.meter.iter().position(|x| &x.serial == old_serial) {
+                        cfg.meter[pos] = m.clone();
+                    } else {
+                        cfg.meter.push(m.clone());
+                    }
+                }
+                EditMode::New => {
+                    if cfg.meter.iter().any(|x| x.serial == m.serial) {
+                        drop(cfg);
+                        nwg::modal_error_message(&self.window, "Счётчик", &format!("Счётчик {} уже есть в списке. Выберите его в списке для правки.", m.serial));
+                        return;
+                    }
                     cfg.meter.push(m.clone());
                 }
-            } else {
-                if cfg.meter.iter().any(|x| x.serial == m.serial) {
-                    drop(cfg);
-                    nwg::modal_error_message(&self.window, "Счётчик", &format!("Счётчик {} уже есть в списке. Выберите его и нажмите «Сохранить изменения».", m.serial));
-                    return;
-                }
-                cfg.meter.push(m.clone());
+                EditMode::None => unreachable!(),
             }
         }
         if self.save_cfg() {
-            *self.editing_serial.borrow_mut() = Some(m.serial.clone());
+            *self.edit_mode.borrow_mut() = EditMode::Edit(m.serial.clone());
             self.refresh_meter_ui();
             self.set_status(&format!("Счётчик {} сохранён в базе", m.serial));
         }
     }
 
     fn meter_delete(&self) {
-        let editing = self.editing_serial.borrow().clone();
-        let serial = match editing {
-            Some(s) => s,
-            None => {
-                nwg::modal_error_message(&self.window, "Удаление", "Выберите счётчик в списке.");
-                return;
-            }
+        let serial = match &*self.edit_mode.borrow() {
+            EditMode::Edit(s) => s.clone(),
+            _ => return,
         };
         let choice = nwg::modal_message(
             &self.window,
@@ -559,7 +623,7 @@ impl App {
         }
         self.cfg.borrow_mut().meter.retain(|m| m.serial != serial);
         if self.save_cfg() {
-            *self.editing_serial.borrow_mut() = None;
+            *self.edit_mode.borrow_mut() = EditMode::None;
             self.refresh_meter_ui();
             self.set_status(&format!("Счётчик {} удалён из настроек", serial));
         }
@@ -612,11 +676,17 @@ impl App {
     }
 
     fn save_connection(&self) {
-        let port = self.txt_port.text().trim().to_uppercase();
-        if !port.starts_with("COM") || port[3..].parse::<u32>().is_err() {
-            nwg::modal_error_message(&self.window, "Подключение", "Укажите COM-порт, например COM3 (порт ИК-головки в диспетчере устройств).");
-            return;
-        }
+        let port = match self.cmb_port.selection_string() {
+            Some(p) => p.trim().to_uppercase(),
+            None => {
+                nwg::modal_error_message(
+                    &self.window,
+                    "Подключение",
+                    "COM-порт не выбран.\nПодключите ИК-головку к USB и нажмите «Обновить» — порт появится в списке.",
+                );
+                return;
+            }
+        };
         let baud: u32 = self.cmb_baud.selection_string().unwrap_or_else(|| "9600".into()).parse().unwrap_or(9600);
         {
             let mut cfg = self.cfg.borrow_mut();
@@ -657,24 +727,20 @@ impl App {
         self.txt_to.set_enabled(custom);
     }
 
+    /// Список COM-портов из реестра (активные порты драйверов).
+    /// Порт появляется после подключения ИК-головки к USB и нажатия «Обновить».
     fn refresh_ports(&self) {
         let ports = crate::ports::available_com_ports();
-        let current = self.txt_port.text();
+        let saved = self.cfg.borrow().connection.port.clone();
+        let current = self.cmb_port.selection_string().unwrap_or(saved);
         self.cmb_port.set_collection(ports.clone());
         if let Some(idx) = ports.iter().position(|p| p.eq_ignore_ascii_case(current.trim())) {
             self.cmb_port.set_selection(Some(idx));
         } else if !ports.is_empty() {
             self.cmb_port.set_selection(Some(0));
-            self.txt_port.set_text(&ports[0]);
-        }
-        if ports.is_empty() {
-            self.set_status("COM-порты не найдены: подключите ИК-головку и нажмите «Обновить»");
-        }
-    }
-
-    fn port_selected(&self) {
-        if let Some(p) = self.cmb_port.selection_string() {
-            self.txt_port.set_text(&p);
+        } else {
+            self.cmb_port.set_selection(None);
+            self.set_status("COM-порты не найдены: подключите ИК-головку к USB и нажмите «Обновить»");
         }
     }
 
@@ -736,11 +802,22 @@ impl App {
         *self.busy.borrow_mut() = busy;
         for btn in [
             &self.btn_xml_single, &self.btn_xml_combined, &self.btn_profiles, &self.btn_maximums,
-            &self.btn_all, &self.btn_import, &self.btn_coverage, &self.btn_poll,
-            &self.btn_meter_add, &self.btn_meter_save, &self.btn_meter_del, &self.btn_org,
+            &self.btn_all, &self.btn_import, &self.btn_coverage,
+            &self.btn_meter_add, &self.btn_org,
             &self.btn_save_conn, &self.btn_ports_refresh,
         ] {
             btn.set_enabled(!busy);
+        }
+        // Кнопки, зависящие от выбора, восстанавливаются по состоянию
+        if !busy {
+            let mode = self.edit_mode.borrow().clone();
+            self.btn_meter_save.set_enabled(mode != EditMode::None);
+            self.btn_meter_del.set_enabled(matches!(mode, EditMode::Edit(_)));
+            self.poll_meter_changed();
+        } else {
+            self.btn_poll.set_enabled(false);
+            self.btn_meter_save.set_enabled(false);
+            self.btn_meter_del.set_enabled(false);
         }
         self.btn_stop.set_enabled(busy);
         self.cmb_period.set_enabled(!busy);
