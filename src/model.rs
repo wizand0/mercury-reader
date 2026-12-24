@@ -26,6 +26,15 @@ impl Month {
         Month { year: d.year(), month: d.month() }
     }
 
+    /// Прошедший календарный месяц относительно даты.
+    pub fn previous(d: NaiveDate) -> Self {
+        if d.month() == 1 {
+            Month { year: d.year() - 1, month: 12 }
+        } else {
+            Month { year: d.year(), month: d.month() - 1 }
+        }
+    }
+
     pub fn first_day(&self) -> NaiveDate {
         NaiveDate::from_ymd_opt(self.year, self.month, 1).expect("valid month")
     }

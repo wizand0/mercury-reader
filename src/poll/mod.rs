@@ -18,6 +18,8 @@ use crate::{db, ops};
 /// Период опроса.
 #[derive(Debug, Clone)]
 pub enum PollPeriod {
+    /// Прошедший календарный месяц (с 00:00 1-го по 24:00 последнего дня).
+    PreviousMonth,
     /// Текущий календарный месяц (по сегодня).
     CurrentMonth,
     /// Всё доступное в памяти счётчика (кольцевой буфер получасовок).
@@ -29,6 +31,10 @@ pub enum PollPeriod {
 impl PollPeriod {
     pub fn resolve(&self, today: NaiveDate) -> (NaiveDate, NaiveDate) {
         match self {
+            PollPeriod::PreviousMonth => {
+                let m = crate::model::Month::previous(today);
+                (m.first_day(), m.last_day())
+            }
             PollPeriod::CurrentMonth => {
                 let first = NaiveDate::from_ymd_opt(today.year(), today.month(), 1).expect("date");
                 (first, today)
@@ -338,6 +344,13 @@ mod tests {
         let (f, t) = PollPeriod::CurrentMonth.resolve(today);
         assert_eq!(f.to_string(), "2026-12-01");
         assert_eq!(t, today);
+        let (f, t) = PollPeriod::PreviousMonth.resolve(today);
+        assert_eq!(f.to_string(), "2026-11-01");
+        assert_eq!(t.to_string(), "2026-11-30");
+        let jan = NaiveDate::from_ymd_opt(2027, 1, 5).unwrap();
+        let (f, t) = PollPeriod::PreviousMonth.resolve(jan);
+        assert_eq!(f.to_string(), "2026-12-01");
+        assert_eq!(t.to_string(), "2026-12-31");
         let (f, _) = PollPeriod::AllTime.resolve(today);
         assert!(f < today);
     }
