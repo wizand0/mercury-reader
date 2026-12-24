@@ -1,6 +1,6 @@
 [package]
 name = "mercury-reader"
-version = "1.0.0"
+version = "1.1.0"
 edition = "2021"
 rust-version = "1.77"
 description = "Опрос счётчиков Меркурий через M230.dll, SQLite, экспорт XML 80020 / профилей / максимумов"
@@ -32,6 +32,7 @@ tracing-subscriber = { version = "=0.3.18", features = ["env-filter"] }
 tracing-appender = "=0.2.3"
 native-windows-gui = { version = "=1.0.13", default-features = false, features = ["tabs", "list-view", "progress-bar", "status-bar", "notice", "frame", "file-dialog", "message-window", "number-select", "datetime-picker", "listbox", "tooltip", "combobox", "textbox", "menu", "high-dpi"] }
 native-windows-derive = "=1.0.5"
+winreg = "=0.52.0"
 libsqlite3-sys = { version = "=0.28.0", features = ["bundled"] }
 cc = "=1.0.99"
 hashbrown = "=0.14.5"
