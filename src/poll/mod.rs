@@ -105,6 +105,9 @@ pub fn poll(
     if meters.is_empty() {
         bail!("В конфигурации нет счётчиков для опроса");
     }
+    if cfg.connection.port.trim().is_empty() {
+        bail!("COM-порт не настроен: подключите ИК-головку, нажмите «Обновить», выберите порт и «Сохранить подключение»");
+    }
 
     let conn = db::open(&cfg.database.path)?;
     let mut dll = M230::load(&cfg.connection.dll_path, &cfg.connection.port)

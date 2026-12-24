@@ -183,7 +183,9 @@ impl Config {
         if self.connection.kind != "com" {
             bail!("connection.kind='{}' пока не поддерживается (ожидается com)", self.connection.kind);
         }
-        if !self.connection.port.to_uppercase().starts_with("COM") {
+        // Порт может быть пустым до первой настройки подключения в GUI;
+        // проверка непустого формата — только если порт задан.
+        if !self.connection.port.is_empty() && !self.connection.port.to_uppercase().starts_with("COM") {
             bail!("connection.port='{}': ожидается COM-порт", self.connection.port);
         }
         if !matches!(self.export.interval_minutes, 30 | 60) {
@@ -219,7 +221,7 @@ impl Config {
         Config {
             connection: Connection {
                 kind: default_kind(),
-                port: "COM3".into(),
+                port: String::new(),
                 baud: default_baud(),
                 parity: default_parity(),
                 sys_timeout_ms: default_sys_timeout(),
