@@ -1,0 +1,14 @@
+/target
+/release
+/vendor
+/mercury-reader.exe
+/mercury.db
+/mercury.db-journal
+/mercury.db-wal
+/mercury.db-shm
+/config.toml
+/report_out
+/host-link.cmd
+/PLAN.md
+/tests/fixtures
+/tests/golden_local.rs
