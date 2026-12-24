@@ -265,7 +265,7 @@ mod tests {
 
     #[test]
     fn serial_extraction() {
-        let html = "<H2>М234 (Сетевой адрес - 52, Серийный номер - 12345678)</H2>";
+        let html = "<H2>М234 (Сетевой адрес - 78, Серийный номер - 12345678)</H2>";
         assert_eq!(extract_serials(html), vec!["12345678".to_string()]);
     }
 }
