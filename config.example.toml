@@ -1,0 +1,45 @@
+[connection]
+kind = "com"
+port = "COM3"
+baud = 9600
+parity = "no"
+sys_timeout_ms = 3000
+byte_timeout_ms = 25
+multiple_timeout = 4
+dll_path = "vendor/inc/M230.dll"
+retries = 3
+chunk_days = 5
+
+[database]
+path = "mercury.db"
+
+[export]
+root = "report_out"
+interval_minutes = 30
+
+[[organization]]
+inn = "0000000000"
+name = "ООО Пример"
+point_code_prefix = "12345678"
+
+[[meter]]
+serial = "12345678"
+network_address = 78
+inn = "0000000000"
+model = "M234"
+point_name = "Ввод1 М-234 12345678"
+transformation_coefficient = 1500
+session_level = 1
+password = "111111"
+password_type = 0
+
+[[meter]]
+serial = "87654321"
+network_address = 21
+inn = "0000000000"
+model = "M234"
+point_name = "Ввод2 М-234 87654321"
+transformation_coefficient = 1500
+session_level = 1
+password = "111111"
+password_type = 0
