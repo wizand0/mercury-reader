@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use chrono::{Datelike, NaiveDate, Timelike};
+use chrono::{Datelike, NaiveDate};
 use mercury_reader::config::Config;
 use mercury_reader::export::xml80020::{export_organization, export_organization_mode, XmlMode, XmlOptions};
 use mercury_reader::model::{Month, ProfileRecord};
@@ -114,7 +114,7 @@ fn xml_structure_and_values() {
     assert_eq!(summary.skipped.len(), 0);
 
     let name = format!("80020_{}_20261101_00.xml", INN);
-    let raw = std::fs::read(tmp.join(&name)).unwrap();
+    let raw = std::fs::read(tmp.join(name)).unwrap();
     // Кодировка cp1251: кириллица не UTF-8
     let (text, _, had_errors) = encoding_rs::WINDOWS_1251.decode(&raw);
     assert!(!had_errors);
