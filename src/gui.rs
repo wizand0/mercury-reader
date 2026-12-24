@@ -40,7 +40,7 @@ const ALL_METERS: &str = "Все счётчики";
 
 #[derive(Default, NwgUi)]
 pub struct App {
-    #[nwg_control(size: (1020, 760), position: (180, 80), title: "Меркурий — снятие показаний и отчёты МЭС v1.2", flags: "WINDOW|VISIBLE|MINIMIZE_BOX|MAXIMIZE_BOX|RESIZABLE")]
+    #[nwg_control(size: (1020, 760), position: (180, 80), title: "Меркурий — снятие показаний и отчёты МЭС v1.3", flags: "WINDOW|VISIBLE|MINIMIZE_BOX|MAXIMIZE_BOX|RESIZABLE")]
     #[nwg_events(OnInit: [App::setup], OnWindowClose: [App::exit], OnResize: [App::relayout])]
     window: nwg::Window,
 
@@ -75,7 +75,7 @@ pub struct App {
     lbl_meters: nwg::Label,
     #[nwg_control(parent: tab_poll, position: (16, 74), size: (560, 130), list_style: nwg::ListViewStyle::Detailed,
         ex_flags: nwg::ListViewExFlags::GRID | nwg::ListViewExFlags::FULL_ROW_SELECT)]
-    #[nwg_events(OnListViewClick: [App::meter_selected])]
+    #[nwg_events(OnListViewClick: [App::meter_selection_changed(SELF, EVT, EVT_DATA)], OnListViewItemChanged: [App::meter_selection_changed(SELF, EVT, EVT_DATA)])]
     lv_meters: nwg::ListView,
 
     #[nwg_control(text: "Добавить", parent: tab_poll, position: (590, 74), size: (120, 30), font: Some(&data.font))]
@@ -533,14 +533,35 @@ impl App {
     }
 
     fn meter_selected(&self) {
-        if let Some(row) = self.lv_meters.selected_item() {
-            let cfg = self.cfg.borrow();
-            if let Some(m) = cfg.meter.get(row) {
-                let m = m.clone();
-                drop(cfg);
-                self.set_edit_mode(EditMode::Edit(m.serial.clone()));
-                self.fill_meter_fields(&m);
-                self.set_status(&format!("Счётчик {}: правьте поля и нажмите «Сохранить изменения»", m.serial));
+        self.sync_meter_editor();
+    }
+
+    /// Выделение/снятие выделения в списке (в т.ч. Ctrl+клик).
+    fn meter_selection_changed(&self, _evt: nwg::Event, _data: &nwg::EventData) {
+        self.sync_meter_editor();
+    }
+
+    /// Синхронизация редактора с фактическим выделением списка:
+    /// нет выделения → поля очищены и заблокированы, кнопки неактивны.
+    fn sync_meter_editor(&self) {
+        // режим «Добавить» не трогаем, пока пользователь не кликнул по списку
+        if *self.edit_mode.borrow() == EditMode::New && self.lv_meters.selected_item().is_none() {
+            return;
+        }
+        match self.lv_meters.selected_item() {
+            Some(row) => {
+                let cfg = self.cfg.borrow();
+                if let Some(m) = cfg.meter.get(row) {
+                    let m = m.clone();
+                    drop(cfg);
+                    self.set_edit_mode(EditMode::Edit(m.serial.clone()));
+                    self.fill_meter_fields(&m);
+                    self.set_status(&format!("Счётчик {}: правьте поля и нажмите «Сохранить изменения»", m.serial));
+                }
+            }
+            None => {
+                self.set_edit_mode(EditMode::None);
+                self.set_status("Выберите счётчик в списке или нажмите «Добавить»");
             }
         }
     }
@@ -677,8 +698,8 @@ impl App {
 
     fn save_connection(&self) {
         let port = match self.cmb_port.selection_string() {
-            Some(p) => p.trim().to_uppercase(),
-            None => {
+            Some(p) if !p.trim().is_empty() => p.trim().to_uppercase(),
+            _ => {
                 nwg::modal_error_message(
                     &self.window,
                     "Подключение",
@@ -732,7 +753,7 @@ impl App {
     fn refresh_ports(&self) {
         let ports = crate::ports::available_com_ports();
         let saved = self.cfg.borrow().connection.port.clone();
-        let current = self.cmb_port.selection_string().unwrap_or(saved);
+        let current = self.cmb_port.selection_string().unwrap_or_else(|| saved.clone());
         self.cmb_port.set_collection(ports.clone());
         if let Some(idx) = ports.iter().position(|p| p.eq_ignore_ascii_case(current.trim())) {
             self.cmb_port.set_selection(Some(idx));
@@ -741,6 +762,16 @@ impl App {
         } else {
             self.cmb_port.set_selection(None);
             self.set_status("COM-порты не найдены: подключите ИК-головку к USB и нажмите «Обновить»");
+        }
+        // Сохранённый порт исчез из системы (головку вынули) — сбрасываем,
+        // чтобы опрос не пытался открыть несуществующий порт.
+        if !saved.is_empty() && !ports.iter().any(|p| p.eq_ignore_ascii_case(&saved)) {
+            self.cfg.borrow_mut().connection.port = String::new();
+            let _ = self.save_cfg();
+            self.set_status(&format!(
+                "COM-порты не найдены (сохранённый {} недоступен). Подключите ИК-головку и нажмите «Обновить»",
+                saved
+            ));
         }
     }
 
@@ -920,12 +951,22 @@ impl App {
     }
 
     fn on_task_msg(&self) {
-        let mut rx_ref = self.rx.borrow_mut();
-        let rx = match rx_ref.as_mut() {
-            Some(r) => r,
-            None => return,
+        // Вычерпываем сообщения в локальный список коротким заимствованием:
+        // ниже показываются модальные окна, которые прокачивают очередь
+        // сообщений и могут повторно вызвать OnNotice (реентерабельность).
+        let msgs: Vec<TaskMsg> = {
+            let mut rx_ref = self.rx.borrow_mut();
+            let rx = match rx_ref.as_mut() {
+                Some(r) => r,
+                None => return,
+            };
+            let mut v = Vec::new();
+            while let Ok(m) = rx.try_recv() {
+                v.push(m);
+            }
+            v
         };
-        while let Ok(msg) = rx.try_recv() {
+        for msg in msgs {
             match msg {
                 TaskMsg::Log(line) => {
                     Self::append(&self.txt_poll_log, &line);
@@ -1014,6 +1055,30 @@ impl App {
             );
             return;
         }
+        // Требуется реально выбранный доступный COM-порт
+        let port = match self.cmb_port.selection_string() {
+            Some(p) if !p.trim().is_empty() => p,
+            _ => {
+                nwg::modal_error_message(
+                    &self.window,
+                    "Опрос",
+                    "COM-порт не выбран — опрос невозможен.\n\nПодключите ИК-головку к USB, нажмите «Обновить»,\nвыберите появившийся порт и нажмите «Сохранить подключение».",
+                );
+                return;
+            }
+        };
+        let saved_port = self.cfg.borrow().connection.port.clone();
+        if !port.eq_ignore_ascii_case(&saved_port) {
+            nwg::modal_error_message(
+                &self.window,
+                "Опрос",
+                &format!(
+                    "Выбранный порт {} не сохранён в настройках (сохранён {}).\nНажмите «Сохранить подключение».",
+                    port, saved_port
+                ),
+            );
+            return;
+        }
         let period = match self.poll_period() {
             Some(p) => p,
             None => return,
@@ -1076,6 +1141,47 @@ impl App {
         }
     }
 
+    /// Общая проверка перед любым экспортом: настроенные счётчики и
+    /// наличие данных за месяц в базе (иначе — подсказка, без запуска задачи).
+    fn ensure_export_ready(&self, m: Month) -> bool {
+        if self.cfg.borrow().meter.is_empty() {
+            nwg::modal_error_message(
+                &self.window,
+                "Отчёты",
+                "Нет настроенных счётчиков.\nВкладка «Опрос счётчиков» → «Добавить» → «Сохранить изменения».",
+            );
+            return false;
+        }
+        let has_data = (|| -> Result<bool> {
+            let cfg = self.cfg.borrow();
+            let conn = db::open(&cfg.database.path)?;
+            for meter in &cfg.meter {
+                if !db::month_records(&conn, &meter.serial, &m)?.is_empty() {
+                    return Ok(true);
+                }
+            }
+            Ok(false)
+        })();
+        match has_data {
+            Ok(true) => true,
+            Ok(false) => {
+                nwg::modal_error_message(
+                    &self.window,
+                    "Отчёты",
+                    &format!(
+                        "В базе нет данных за {}.\nСначала выполните опрос: вкладка «Опрос счётчиков» → «Начать опрос».",
+                        m.dir_name()
+                    ),
+                );
+                false
+            }
+            Err(e) => {
+                nwg::modal_error_message(&self.window, "Отчёты", &format!("Не удалось прочитать базу:\n{:#}", e));
+                false
+            }
+        }
+    }
+
     fn do_export_xml_single(&self) {
         let meter = self.selected_meter(&self.cmb_report_meter);
         if meter.is_none() {
@@ -1083,6 +1189,9 @@ impl App {
             return;
         }
         if let Some(m) = self.month_input() {
+            if !self.ensure_export_ready(m) {
+                return;
+            }
             self.start_task(
                 &format!("XML по счётчику {} за {}", meter.clone().unwrap_or_default(), m.dir_name()),
                 Task::ExportXml(m, XmlMode::PerMeter, meter),
@@ -1092,6 +1201,9 @@ impl App {
 
     fn do_export_xml_combined(&self) {
         if let Some(m) = self.month_input() {
+            if !self.ensure_export_ready(m) {
+                return;
+            }
             self.start_task(
                 &format!("Объединённый XML по ИНН за {}", m.dir_name()),
                 Task::ExportXml(m, XmlMode::Combined, None),
@@ -1101,6 +1213,9 @@ impl App {
 
     fn do_export_profiles(&self) {
         if let Some(m) = self.month_input() {
+            if !self.ensure_export_ready(m) {
+                return;
+            }
             let meter = self.selected_meter(&self.cmb_report_meter);
             self.start_task(&format!("Профили за {}", m.dir_name()), Task::ExportProfiles(m, meter));
         }
@@ -1108,6 +1223,9 @@ impl App {
 
     fn do_export_maximums(&self) {
         if let Some(m) = self.month_input() {
+            if !self.ensure_export_ready(m) {
+                return;
+            }
             let partial = self.chk_partial.check_state() == nwg::CheckBoxState::Checked;
             let meter = self.selected_meter(&self.cmb_report_meter);
             self.start_task(&format!("Максимумы за {}", m.dir_name()), Task::ExportMaximums(m, partial, meter));
@@ -1116,6 +1234,9 @@ impl App {
 
     fn do_export_all(&self) {
         if let Some(m) = self.month_input() {
+            if !self.ensure_export_ready(m) {
+                return;
+            }
             let partial = self.chk_partial.check_state() == nwg::CheckBoxState::Checked;
             self.start_task(&format!("Все отчёты за {}", m.dir_name()), Task::ExportAll(m, partial));
         }
