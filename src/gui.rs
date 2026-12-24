@@ -40,7 +40,7 @@ const ALL_METERS: &str = "Все счётчики";
 
 #[derive(Default, NwgUi)]
 pub struct App {
-    #[nwg_control(size: (1020, 760), position: (180, 80), title: "Меркурий — снятие показаний и отчёты МЭС v1.0", flags: "WINDOW|VISIBLE|MINIMIZE_BOX|MAXIMIZE_BOX|RESIZABLE")]
+    #[nwg_control(size: (1020, 760), position: (180, 80), title: "Меркурий — снятие показаний и отчёты МЭС v1.1", flags: "WINDOW|VISIBLE|MINIMIZE_BOX|MAXIMIZE_BOX|RESIZABLE")]
     #[nwg_events(OnInit: [App::setup], OnWindowClose: [App::exit], OnResize: [App::relayout])]
     window: nwg::Window,
 
@@ -57,13 +57,19 @@ pub struct App {
     // Подключение
     #[nwg_control(text: "COM-порт:", parent: tab_poll, position: (16, 16), size: (80, 24), font: Some(&data.font))]
     lbl_port: nwg::Label,
-    #[nwg_control(parent: tab_poll, position: (96, 13), size: (80, 26), font: Some(&data.font))]
+    #[nwg_control(parent: tab_poll, position: (96, 13), size: (110, 300), font: Some(&data.font))]
+    #[nwg_events(OnComboxBoxSelection: [App::port_selected])]
+    cmb_port: nwg::ComboBox<String>,
+    #[nwg_control(text: "Обновить", parent: tab_poll, position: (212, 11), size: (100, 30), font: Some(&data.font))]
+    #[nwg_events(OnButtonClick: [App::refresh_ports])]
+    btn_ports_refresh: nwg::Button,
+    #[nwg_control(parent: tab_poll, position: (318, 13), size: (80, 26), font: Some(&data.font))]
     txt_port: nwg::TextInput,
-    #[nwg_control(text: "Скорость:", parent: tab_poll, position: (190, 16), size: (75, 24), font: Some(&data.font))]
+    #[nwg_control(text: "Скорость:", parent: tab_poll, position: (412, 16), size: (75, 24), font: Some(&data.font))]
     lbl_baud: nwg::Label,
-    #[nwg_control(parent: tab_poll, position: (266, 13), size: (90, 200), collection: vec!["9600", "4800", "2400", "1200", "19200", "38400", "57600", "115200"], selected_index: Some(0), font: Some(&data.font))]
+    #[nwg_control(parent: tab_poll, position: (488, 13), size: (90, 200), collection: vec!["9600", "4800", "2400", "1200", "19200", "38400", "57600", "115200"], selected_index: Some(0), font: Some(&data.font))]
     cmb_baud: nwg::ComboBox<&'static str>,
-    #[nwg_control(text: "Сохранить подключение", parent: tab_poll, position: (370, 11), size: (190, 30), font: Some(&data.font))]
+    #[nwg_control(text: "Сохранить подключение", parent: tab_poll, position: (592, 11), size: (190, 30), font: Some(&data.font))]
     #[nwg_events(OnButtonClick: [App::save_connection])]
     btn_save_conn: nwg::Button,
 
@@ -118,7 +124,7 @@ pub struct App {
     // Период и запуск
     #[nwg_control(text: "Период:", parent: tab_poll, position: (16, 288), size: (60, 24), font: Some(&data.font))]
     lbl_period: nwg::Label,
-    #[nwg_control(parent: tab_poll, position: (80, 285), size: (210, 200), collection: vec!["Текущий месяц", "За всё время (120 дней)", "Выбранный период"], selected_index: Some(0), font: Some(&data.font))]
+    #[nwg_control(parent: tab_poll, position: (80, 285), size: (210, 200), collection: vec!["Прошлый месяц", "Текущий месяц", "За всё время (120 дней)", "Выбранный период"], selected_index: Some(0), font: Some(&data.font))]
     #[nwg_events(OnComboxBoxSelection: [App::period_changed])]
     cmb_period: nwg::ComboBox<&'static str>,
     #[nwg_control(text: "С:", parent: tab_poll, position: (304, 288), size: (24, 24), font: Some(&data.font))]
@@ -236,6 +242,7 @@ pub struct App {
     tx: RefCell<Option<Sender<TaskMsg>>>,
     busy: RefCell<bool>,
     cancel_flag: RefCell<Option<Arc<AtomicBool>>>,
+    last_poll_meter: RefCell<Option<String>>,
 }
 
 impl App {
@@ -249,10 +256,10 @@ impl App {
         *self.cfg.borrow_mut() = cfg;
 
         let now = chrono::Local::now().date_naive();
-        use chrono::Datelike;
-        self.txt_month.set_text(&format!("{:04}.{:02}", now.year(), now.month()));
-        self.txt_from.set_text(&format!("01.{:02}.{:04}", now.month(), now.year()));
-        self.txt_to.set_text(&now.format("%d.%m.%Y").to_string());
+        let prev = Month::previous(now);
+        self.txt_month.set_text(&prev.dir_name());
+        self.txt_from.set_text(&prev.first_day().format("%d.%m.%Y").to_string());
+        self.txt_to.set_text(&prev.last_day().format("%d.%m.%Y").to_string());
         self.period_changed();
 
         for (i, (t, w)) in [("Серийный", 110), ("Адрес", 60), ("ИНН", 110), ("Точка учёта", 200), ("K", 70)]
@@ -282,6 +289,7 @@ impl App {
             .expect("FileDialog");
 
         self.refresh_meter_ui();
+        self.refresh_ports();
         self.relayout();
         self.do_refresh_coverage();
     }
@@ -644,16 +652,38 @@ impl App {
     }
 
     fn period_changed(&self) {
-        let custom = self.cmb_period.selection() == Some(2);
+        let custom = self.cmb_period.selection() == Some(3);
         self.txt_from.set_enabled(custom);
         self.txt_to.set_enabled(custom);
     }
 
+    fn refresh_ports(&self) {
+        let ports = crate::ports::available_com_ports();
+        let current = self.txt_port.text();
+        self.cmb_port.set_collection(ports.clone());
+        if let Some(idx) = ports.iter().position(|p| p.eq_ignore_ascii_case(current.trim())) {
+            self.cmb_port.set_selection(Some(idx));
+        } else if !ports.is_empty() {
+            self.cmb_port.set_selection(Some(0));
+            self.txt_port.set_text(&ports[0]);
+        }
+        if ports.is_empty() {
+            self.set_status("COM-порты не найдены: подключите ИК-головку и нажмите «Обновить»");
+        }
+    }
+
+    fn port_selected(&self) {
+        if let Some(p) = self.cmb_port.selection_string() {
+            self.txt_port.set_text(&p);
+        }
+    }
+
     fn poll_period(&self) -> Option<PollPeriod> {
         match self.cmb_period.selection() {
-            Some(0) => Some(PollPeriod::CurrentMonth),
-            Some(1) => Some(PollPeriod::AllTime),
-            Some(2) => {
+            Some(0) => Some(PollPeriod::PreviousMonth),
+            Some(1) => Some(PollPeriod::CurrentMonth),
+            Some(2) => Some(PollPeriod::AllTime),
+            Some(3) => {
                 let from = parse_date_input(&self.txt_from.text());
                 let to = parse_date_input(&self.txt_to.text());
                 match (from, to) {
@@ -664,7 +694,7 @@ impl App {
                     }
                 }
             }
-            _ => Some(PollPeriod::CurrentMonth),
+            _ => Some(PollPeriod::PreviousMonth),
         }
     }
 
@@ -708,7 +738,7 @@ impl App {
             &self.btn_xml_single, &self.btn_xml_combined, &self.btn_profiles, &self.btn_maximums,
             &self.btn_all, &self.btn_import, &self.btn_coverage, &self.btn_poll,
             &self.btn_meter_add, &self.btn_meter_save, &self.btn_meter_del, &self.btn_org,
-            &self.btn_save_conn,
+            &self.btn_save_conn, &self.btn_ports_refresh,
         ] {
             btn.set_enabled(!busy);
         }
@@ -838,6 +868,7 @@ impl App {
                     self.set_status(&summary);
                     self.set_busy(false);
                     if summary.starts_with("Опрос завершён") {
+                        self.after_poll_success();
                         self.do_refresh_coverage();
                     }
                 }
@@ -911,6 +942,7 @@ impl App {
             None => return,
         };
         let meter = self.selected_meter(&self.cmb_poll_meter);
+        *self.last_poll_meter.borrow_mut() = meter.clone();
         let today = chrono::Local::now().date_naive();
         let (from, to) = period.resolve(today);
         let target = meter.clone().unwrap_or_else(|| "все счётчики".into());
@@ -922,6 +954,48 @@ impl App {
         if let Some(flag) = self.cancel_flag.borrow().as_ref() {
             flag.store(true, Ordering::Relaxed);
             self.set_status("Остановка после текущей операции…");
+        }
+    }
+
+    /// После успешного опроса одного счётчика — подсказка и автопереход
+    /// к следующему в списке (физически подключаемся по очереди).
+    fn after_poll_success(&self) {
+        let polled = self.last_poll_meter.borrow_mut().take();
+        let serial = match polled {
+            Some(s) => s,
+            None => return, // опрашивали «Все счётчики»
+        };
+        let cfg = self.cfg.borrow();
+        let idx = match cfg.meter.iter().position(|m| m.serial == serial) {
+            Some(i) => i,
+            None => return,
+        };
+        match cfg.meter.get(idx + 1) {
+            Some(next) => {
+                let next_serial = next.serial.clone();
+                let next_name = next.point_name.clone();
+                drop(cfg);
+                self.cmb_poll_meter.set_selection(Some(idx + 2));
+                nwg::modal_info_message(
+                    &self.window,
+                    "Счётчик опрошен",
+                    &format!(
+                        "Счётчик {} опрошен, данные сохранены в базе.\n\nОтключите ИК-головку и подключите её к следующему счётчику:\n{} — {}\n\nОн уже выбран в списке «Опрашивать» — нажмите «Начать опрос».",
+                        serial, next_serial, next_name
+                    ),
+                );
+            }
+            None => {
+                drop(cfg);
+                nwg::modal_info_message(
+                    &self.window,
+                    "Счётчик опрошен",
+                    &format!(
+                        "Счётчик {} опрошен, данные сохранены в базе.\nЭто последний счётчик в списке.\n\nОтчёты можно сформировать на вкладке «Отчёты».",
+                        serial
+                    ),
+                );
+            }
         }
     }
 

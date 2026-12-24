@@ -174,7 +174,7 @@ fn run_cli(config_path: &std::path::Path, command: Command) -> Result<()> {
                     .or_else(|_| chrono::NaiveDate::parse_from_str(&t, "%d.%m.%Y"))?;
                 mercury_reader::poll::PollPeriod::Range(f, t)
             } else {
-                mercury_reader::poll::PollPeriod::CurrentMonth
+                mercury_reader::poll::PollPeriod::PreviousMonth
             };
             let cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
             let mut log = |msg: &str| tracing::info!("{}", msg);
